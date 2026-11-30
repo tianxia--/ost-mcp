@@ -4,7 +4,7 @@ members = ["crates/mailbox", "crates/ost", "crates/mac-outlook", "crates/ost-mcp
 exclude = ["spike"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "MIT"
 

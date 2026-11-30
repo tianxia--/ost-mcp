@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-01
+
 ### Fixed
 - An `.ost`/`.pst` is reopened when Outlook has committed to it since it was
   opened (a new BTree root in the header, or a new file size), at most once every

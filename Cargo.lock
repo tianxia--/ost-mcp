@@ -912,7 +912,7 @@ checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
 
 [[package]]
 name = "mac-outlook"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.23.1",
  "mailbox",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "mailbox"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "memchr"
@@ -994,7 +994,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ost"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "compressed-rtf",
  "flate2",
@@ -1003,7 +1003,7 @@ dependencies = [
 
 [[package]]
 name = "ost-mcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.23.1",
  "chrono",

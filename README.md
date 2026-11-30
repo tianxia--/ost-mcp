@@ -78,7 +78,7 @@ macOS 用 `ost-mcp-aarch64-apple-darwin.tar.gz`，Windows 用 `ost-mcp-x86_64-pc
 
 ```sh
 mkdir -p ~/ost-mcp-dl && cd ~/ost-mcp-dl
-base=https://github.com/tianxia--/ost-mcp/releases/download/v0.2.0
+base=https://github.com/tianxia--/ost-mcp/releases/download/v0.2.1
 curl -fsSLO "$base/ost-mcp-aarch64-apple-darwin.tar.gz"
 curl -fsSLO "$base/ost-mcp-aarch64-apple-darwin.tar.gz.sha256"
 
@@ -88,7 +88,7 @@ curl -fsSLO "$base/ost-mcp-aarch64-apple-darwin.tar.gz.sha256"
 
 mkdir -p ~/.local/bin
 tar -xzf ost-mcp-aarch64-apple-darwin.tar.gz -C ~/.local/bin
-ost-mcp --version        # 应输出 ost-mcp 0.2.0
+ost-mcp --version        # 应输出 ost-mcp 0.2.1
 ```
 
 `~/.local/bin` 不在 `PATH` 里时，在 `~/.zshrc` 加一行
