@@ -95,6 +95,8 @@ pub struct Pff {
     pub geom: Geom,
     pub nbt: HashMap<u32, Node>,
     pub bbt: HashMap<u64, BlockRef>,
+    /// [`Pff::root_stamp`] as it read when `nbt`/`bbt` were built.
+    root_at_open: [u8; 0x40],
 }
 
 impl Pff {
@@ -152,14 +154,21 @@ impl Pff {
             )));
         }
 
-        let nbt_ib = u64le(&map, 0xE0);
-        let bbt_ib = u64le(&map, 0xF0);
+        // Copy the ROOT fields once and take both BTree roots from the copy:
+        // on a live OST the header can change under the mapping, and the
+        // stamp has to describe exactly the trees walked below, so a commit
+        // that lands mid-walk reads as stale on the next check.
+        let mut root_at_open = [0u8; 0x40];
+        root_at_open.copy_from_slice(&map[0xB8..0xF8]);
+        let nbt_ib = u64le(&root_at_open, 0xE0 - 0xB8);
+        let bbt_ib = u64le(&root_at_open, 0xF0 - 0xB8);
         let mut pff = Pff {
             map,
             ver,
             geom,
             nbt: HashMap::new(),
             bbt: HashMap::new(),
+            root_at_open,
         };
 
         let mut bbt = HashMap::new();
@@ -205,6 +214,30 @@ impl Pff {
 
     pub fn len(&self) -> usize {
         self.map.len()
+    }
+
+    /// The header's `ROOT` fields from `ibFileEof` through `BREFBBT`
+    /// (0xB8..0xF8), read live from the mapping rather than from the copy
+    /// taken at open.
+    ///
+    /// Both BTrees are copy-on-write, so every commit Outlook makes gives
+    /// at least one of the two root BREFs a new BID, and growing the file
+    /// moves `ibFileEof`. Comparing this against the value at open is
+    /// therefore how a long-lived reader learns that its NBT/BBT snapshot
+    /// is stale. It has to come from the mapping: Outlook holds a byte-range
+    /// lock on the header of a live OST, so a plain `read` of it fails,
+    /// while a mapped view of the same file stays coherent with Outlook's
+    /// writes.
+    pub fn root_stamp(&self) -> [u8; 0x40] {
+        let mut out = [0u8; 0x40];
+        out.copy_from_slice(&self.map[0xB8..0xF8]);
+        out
+    }
+
+    /// [`Pff::root_stamp`] as it read when the in-memory BTrees were built.
+    /// A different live value means the store has been committed to since.
+    pub fn is_stale(&self) -> bool {
+        self.root_stamp() != self.root_at_open
     }
 
     pub fn is_empty(&self) -> bool {
@@ -445,6 +478,46 @@ mod tests {
         assert!(!looks_zlib(&[0x0C, 0xEC]));
         assert!(!looks_zlib(&[0x3C, 0x68]));
         assert!(!looks_zlib(&[0x78]));
+    }
+
+    /// A minimal valid v23 PFF: the header (which runs past 0x200), then an
+    /// empty NBT leaf page at 0x400 and an empty BBT leaf page at 0x600.
+    fn empty_pff() -> Vec<u8> {
+        let mut f = vec![0u8; 0x800];
+        f[0..4].copy_from_slice(b"!BDN");
+        f[8..10].copy_from_slice(&0x4F53u16.to_le_bytes());
+        f[10..12].copy_from_slice(&23u16.to_le_bytes());
+        f[0xB8..0xC0].copy_from_slice(&0x800u64.to_le_bytes()); // ibFileEof
+        f[0xD8..0xE0].copy_from_slice(&4u64.to_le_bytes()); // BREFNBT.bid
+        f[0xE0..0xE8].copy_from_slice(&0x400u64.to_le_bytes()); // BREFNBT.ib
+        f[0xE8..0xF0].copy_from_slice(&8u64.to_le_bytes()); // BREFBBT.bid
+        f[0xF0..0xF8].copy_from_slice(&0x600u64.to_le_bytes()); // BREFBBT.ib
+        for page in [0x400, 0x600] {
+            f[page + 490] = 32; // cbEnt; cEnt and cLevel stay 0
+        }
+        f
+    }
+
+    #[test]
+    fn a_commit_after_open_reads_as_stale() {
+        use std::io::{Seek, SeekFrom, Write};
+        let path = std::env::temp_dir().join(format!("ost-stale-{}.ost", std::process::id()));
+        std::fs::write(&path, empty_pff()).unwrap();
+
+        let pff = Pff::open(&path).unwrap();
+        assert!(!pff.is_stale());
+
+        // What Outlook does on commit: a new NBT root, written in place
+        // through a separate handle while the mapping stays open.
+        let mut w = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        w.seek(SeekFrom::Start(0xD8)).unwrap();
+        w.write_all(&12u64.to_le_bytes()).unwrap();
+        w.flush().unwrap();
+        drop(w);
+        assert!(pff.is_stale());
+        assert!(!Pff::open(&path).unwrap().is_stale(), "a fresh open is current");
+
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]

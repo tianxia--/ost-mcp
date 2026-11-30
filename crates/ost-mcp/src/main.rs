@@ -232,8 +232,8 @@ fn is_ost_or_pst(path: &Path) -> bool {
 /// directory, its `Data` subdirectory, or the `Outlook.sqlite` file itself.
 fn open_named(path: &Path) -> Result<(MailboxRef, String), Fail> {
     if is_ost_or_pst(path) {
-        let store = ost::Store::open(path)?;
-        return Ok((Arc::new(OstMailbox(store)), path.display().to_string()));
+        let store = OstMailbox::open(path)?;
+        return Ok((Arc::new(store), path.display().to_string()));
     }
 
     let data_dir = mac_data_dir(path)?;
@@ -263,8 +263,8 @@ fn mac_data_dir(path: &Path) -> Result<PathBuf, Fail> {
 
 fn open_discovered() -> Result<(MailboxRef, String), Fail> {
     if let Some(p) = discover::primary() {
-        let store = ost::Store::open(&p)?;
-        return Ok((Arc::new(OstMailbox(store)), p.display().to_string()));
+        let store = OstMailbox::open(&p)?;
+        return Ok((Arc::new(store), p.display().to_string()));
     }
     if let Some(dir) = mac_outlook::discover::primary() {
         let display = dir.display().to_string();

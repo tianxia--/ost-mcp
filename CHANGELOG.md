@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- An `.ost`/`.pst` is reopened when Outlook has committed to it since it was
+  opened (a new BTree root in the header, or a new file size), at most once every
+  two seconds, so a running MCP server sees new mail without a restart. Before,
+  the store was a snapshot taken at startup: mail that arrived later never showed
+  up, and stale BTree entries could point into pages Outlook had since reused.
+
 ## [0.2.0] - 2026-11-24
 
 ### Changed
